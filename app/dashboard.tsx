@@ -4,7 +4,12 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type
 import { Modal } from "./modal";
 import { NotificationSettings } from "./notification-settings";
 import { ReminderForm } from "./reminder-form";
-import { parseReminder } from "./parse-reminder";
+import {
+  formatCreatedReply,
+  formatDeletedReply,
+  parseChatInput,
+  type PendingDisambiguation,
+} from "./parse-chat";
 
 // Mirrors the reminders table; remindAt is a UTC timestamp in milliseconds.
 export type Reminder = {
@@ -14,12 +19,17 @@ export type Reminder = {
   status: "pending" | "sending" | "sent" | "failed" | "cancelled";
 };
 
-type ChatExchange = { id: number; text: string; remindAt: number };
+type ChatExchange = {
+  id: string;
+  text: string;
+  reply: string;
+  tone?: "default" | "error";
+};
 
 type ApiReminder = Omit<Reminder, "remindAt"> & { remind_at: number };
 type ReminderChange =
   | { kind: "save"; id?: number; body: string; remindAt: number; chatText?: string }
-  | { kind: "delete"; id: number };
+  | { kind: "delete"; id: number; chatText?: string; chatReply?: string };
 
 function fromApiReminder({ id, body, remind_at, status }: ApiReminder): Reminder {
   return { id, body, remindAt: remind_at * 1000, status };
@@ -155,6 +165,9 @@ export function Dashboard() {
   const [showYear, setShowYear] = useState(false);
   const [monthOffset, setMonthOffset] = useState(0);
   const [chat, setChat] = useState<ChatExchange[]>([]);
+  const [lastChatReminderId, setLastChatReminderId] = useState<number | null>(null);
+  const [pendingChoice, setPendingChoice] = useState<PendingDisambiguation | null>(null);
+  const chatSeqRef = useRef(0);
   const chatLogRef = useRef<HTMLDivElement>(null);
   const mobileChatLogRef = useRef<HTMLDivElement>(null);
   const appRef = useRef<HTMLDivElement>(null);
@@ -168,6 +181,11 @@ export function Dashboard() {
   const savingRef = useRef(false);
   const [confirmDoneId, setConfirmDoneId] = useState<number | null>(null);
 
+  function appendChatExchange(text: string, reply: string, tone?: "default" | "error") {
+    const id = `chat-${++chatSeqRef.current}`;
+    setChat((previous) => [...previous, { id, text, reply, tone }]);
+  }
+
   useEffect(() => {
     const controller = new AbortController();
 
@@ -178,6 +196,8 @@ export function Dashboard() {
         if (response.status === 401) {
           setReminders([]);
           setChat([]);
+          setLastChatReminderId(null);
+          setPendingChoice(null);
           setLoadState("signed-out");
           return;
         }
@@ -303,6 +323,8 @@ export function Dashboard() {
       if (response.status === 401) {
         setReminders([]);
         setChat([]);
+        setLastChatReminderId(null);
+        setPendingChoice(null);
         setView(null);
         setLoadState("signed-out");
         return;
@@ -320,7 +342,14 @@ export function Dashboard() {
 
       if (change.kind === "delete") {
         setReminders((previous) => previous.filter((reminder) => reminder.id !== id));
-        showToast("Reminder cancelled.");
+        if (source === "prompt") {
+          setPrompt("");
+          setPendingChoice(null);
+          setLastChatReminderId((previous) => (previous === id ? null : previous));
+          appendChatExchange(change.chatText ?? "", change.chatReply ?? "Reminder removed.");
+        } else {
+          showToast("Reminder cancelled.");
+        }
       } else {
         const { reminder: row }: { reminder: ApiReminder } = await response.json();
         const saved = fromApiReminder(row);
@@ -328,9 +357,10 @@ export function Dashboard() {
           previous.map((reminder) => reminder.id === id ? saved : reminder));
         if (source === "prompt") {
           setPrompt("");
+          setLastChatReminderId(saved.id);
+          setPendingChoice(null);
           if (change.chatText) {
-            const text = change.chatText;
-            setChat((previous) => [...previous, { id: saved.id, text, remindAt: saved.remindAt }]);
+            appendChatExchange(change.chatText, formatCreatedReply(saved.body, saved.remindAt));
             const date = new Date(saved.remindAt);
             const today = new Date(todayStart);
             setMonthOffset((date.getFullYear() - today.getFullYear()) * 12 + date.getMonth() - today.getMonth());
@@ -352,21 +382,46 @@ export function Dashboard() {
     const text = prompt.trim();
     if (!text) return;
 
-    const result = parseReminder(text);
-    if (!result.ok) {
-      setPromptError(result.error);
-      return;
+    const action = parseChatInput(text, {
+      reminders,
+      lastReminderId: lastChatReminderId,
+      pendingChoice,
+    });
+
+    switch (action.kind) {
+      case "create":
+        if (!Number.isFinite(new Date(action.remindAt).getTime())) {
+          setPromptError("Choose a valid date and time.");
+          return;
+        }
+        void changeReminder({
+          kind: "save",
+          body: action.body,
+          remindAt: action.remindAt,
+          chatText: text,
+        }, "prompt");
+        return;
+      case "delete":
+        void changeReminder({
+          kind: "delete",
+          id: action.reminder.id,
+          chatText: text,
+          chatReply: formatDeletedReply(action.reminder),
+        }, "prompt");
+        return;
+      case "disambiguate":
+        setPendingChoice(action.pending);
+        appendChatExchange(text, action.reply);
+        setPrompt("");
+        setPromptError("");
+        return;
+      case "reply":
+        if (action.clearPending !== false) setPendingChoice(null);
+        appendChatExchange(text, action.reply, action.tone);
+        setPrompt("");
+        setPromptError("");
+        return;
     }
-    if (!Number.isFinite(new Date(result.remindAt).getTime())) {
-      setPromptError("Choose a valid date and time.");
-      return;
-    }
-    void changeReminder({
-      kind: "save",
-      body: result.body,
-      remindAt: result.remindAt,
-      chatText: text,
-    }, "prompt");
   }
 
   // Group reminders by the local day they fall on, in time order.
@@ -537,11 +592,11 @@ export function Dashboard() {
   }
 
   function renderMessages() {
-    return chat.map(({ id, text, remindAt }) => (
+    return chat.map(({ id, text, reply, tone }) => (
       <div className="schedule-chat-exchange" key={id}>
         <p className="schedule-message schedule-message-user">{text}</p>
-        <p className="schedule-message">
-          Added to your calendar for {longDateFormat.format(remindAt)} at {timeFormat.format(remindAt)}.
+        <p className={tone === "error" ? "schedule-message schedule-message-error" : "schedule-message"}>
+          {reply}
         </p>
       </div>
     ));
@@ -807,7 +862,7 @@ export function Dashboard() {
               <h2 id="schedule-chat-title" className="schedule-title">Reminder chat</h2>
               <div className="schedule-chat-log" role="log" aria-label="Reminder conversation" ref={chatLogRef}>
                 {chat.length === 0 && (
-                  <p className="schedule-empty">Try “Remind me Friday at 4 PM to send the draft.”</p>
+                  <p className="schedule-empty">Try “Remind me Friday at 4 PM to send the draft” or “Cancel call Mom.”</p>
                 )}
                 {renderMessages()}
               </div>
@@ -895,6 +950,7 @@ export function Dashboard() {
             <li>Remind me in 20 minutes to study.</li>
             <li>Remind me tomorrow at 9 AM to call Mom.</li>
             <li>Remind me Friday at 4 PM to send the draft.</li>
+            <li>Cancel my Friday draft reminder.</li>
           </ul>
           <section className="mobile-help-home-screen">
             <h3>Keep Delta one tap away</h3>

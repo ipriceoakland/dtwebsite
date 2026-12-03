@@ -348,6 +348,11 @@ body {
   color: #fff;
 }
 
+.schedule-message-error {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
 .schedule-composer-row {
   display: flex;
   align-items: flex-end;
