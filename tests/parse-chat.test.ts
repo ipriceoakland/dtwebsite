@@ -32,6 +32,7 @@ import type { ChatReminder } from "../app/parse-chat";
 // Fixed reference time: Monday, May 4, 2026 at 10:00:00 AM local time
 const NOW = new Date(2026, 4, 4, 10, 0, 0);
 
+// helper to make local timestamps
 function localMs(
   year: number,
   monthZeroBased: number,
@@ -47,6 +48,7 @@ const timeFmt = new Intl.DateTimeFormat(undefined, {
   minute: "2-digit",
 });
 
+// fake reminders list for tests
 function sampleReminders(): ChatReminder[] {
   return [
     {
@@ -82,6 +84,7 @@ function sampleReminders(): ChatReminder[] {
   ];
 }
 
+// chat command parser tests
 describe("parseChatInput", () => {
   describe("create routing and false-delete protection", () => {
     it("routes explicit create with 'cancel' in the task body to create, not delete", () => {

@@ -9,6 +9,7 @@ import push from "../migrations/0003_add_web_push.sql?raw";
 import schedule from "../migrations/0004_schedule_web_push.sql?raw";
 
 it("claims a due reminder once and retries only devices that still need delivery", async () => {
+  // load schema and seed sample reminders
   const db = env.deltatime_dev;
   for (const sql of [initial, google, push, schedule]) {
     const statements = sql.replace(/^--.*$/gm, "").split(";").map((s) => s.trim()).filter(Boolean);
@@ -27,6 +28,7 @@ it("claims a due reminder once and retries only devices that still need delivery
     `).bind(now - 1, cutoff! - 1, now - 1, now + 600),
   ]);
 
+  // fake device subscriptions
   const key = createECDH("prime256v1");
   key.generateKeys();
   const p256dh = key.getPublicKey().toString("base64url");
@@ -47,6 +49,7 @@ it("claims a due reminder once and retries only devices that still need delivery
     VAPID_PRIVATE_KEY: vapid.privateKey,
     VAPID_SUBJECT: "mailto:push@example.com",
   };
+  // mock push responses and test retry timing
   let laptopAttempts = 0;
   const send = vi.fn(async (url: string, request: RequestInit) => {
     const headers = new Headers(request.headers);

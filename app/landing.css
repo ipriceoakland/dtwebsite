@@ -1,3 +1,4 @@
+/* landing page layout and wave background */
 .landing {
   position: relative;
   isolation: isolate;
@@ -30,6 +31,7 @@
   to { opacity: 1; transform: translate(7px, -8px); }
 }
 
+/* header */
 .landing-header {
   display: flex;
   align-items: center;
@@ -61,6 +63,7 @@
   letter-spacing: -0.06em;
 }
 
+/* hero and sign in button */
 .landing-hero {
   display: flex;
   flex-direction: column;
@@ -106,6 +109,7 @@
   background: #fff;
 }
 
+/* reminder demo box */
 .landing-demo {
   width: min(100%, max(560px, 62vw), 1230px);
   margin-top: clamp(29px, 4.7vh, 54px);
@@ -197,6 +201,7 @@
   background: #fff;
 }
 
+/* example chips and preview */
 .landing-example-label {
   margin: 24px 0 11px;
   color: #bdbdbd;
@@ -270,6 +275,7 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* mobile layout */
 @media (max-width: 600px) {
   .landing-header { padding: 20px; }
   .landing-hero { padding: clamp(42px, 9vh, 80px) 18px 95px; }
@@ -282,6 +288,7 @@
   .landing-example-label { margin-top: 18px; }
 }
 
+/* reduced motion */
 @media (prefers-reduced-motion: reduce) {
   .landing *,
   .landing *::before,

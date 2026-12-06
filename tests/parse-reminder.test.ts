@@ -9,6 +9,7 @@ const { parseReminder } = (await import(
 // Fixed reference time: Monday, May 4, 2026 at 10:00:00 AM local time
 const NOW = new Date(2026, 4, 4, 10, 0, 0);
 
+// helper to make local timestamps
 function localMs(
   year: number,
   monthZeroBased: number,
@@ -19,6 +20,7 @@ function localMs(
   return new Date(year, monthZeroBased, day, hour, minute, 0, 0).getTime();
 }
 
+// reminder parser tests
 describe("parseReminder", () => {
   describe("landing examples", () => {
     it("parses 'Remind me Friday at 4 PM to send the draft'", () => {

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 const workerPath = "/deltatime-push.js";
 
+// push api helper
 async function pushApi<T>(body?: object): Promise<T> {
   const response = await fetch("/api/notifications", body ? {
     method: "POST",
@@ -25,6 +26,7 @@ export function NotificationSettings() {
   useEffect(() => {
     let cancelled = false;
 
+    // check if push works on this browser
     async function load() {
       const standalone = matchMedia("(display-mode: standalone)").matches ||
         (navigator as Navigator & { standalone?: boolean }).standalone;
@@ -62,6 +64,7 @@ export function NotificationSettings() {
     return () => { cancelled = true; };
   }, []);
 
+  // ask permission and turn on push
   async function enable() {
     if (!setup) return;
     setBusy(true);
@@ -88,6 +91,7 @@ export function NotificationSettings() {
     }
   }
 
+  // send test or turn off push
   async function update(action: "test" | "disable") {
     if (!subscription) return;
     setBusy(true);

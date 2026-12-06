@@ -40,6 +40,7 @@ export function ReminderForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
+  // check form inputs and save
   function submit(e: FormEvent) {
     e.preventDefault();
     if (saving) return;
@@ -110,6 +111,7 @@ export function ReminderForm({
             {errors.date && <p className="field-error">{errors.date}</p>}
           </div>
 
+          {/* time picker */}
           <div className="field">
             <span id="reminder-time-label" className="field-label">
               Time
@@ -183,6 +185,7 @@ export function ReminderForm({
         </form>
       </Modal>
 
+      {/* delete confirmation */}
       {reminder && confirmingDelete && (
         <Modal
           title="Cancel this reminder?"

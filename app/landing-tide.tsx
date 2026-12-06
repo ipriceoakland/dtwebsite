@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 type Point = readonly [number, number];
 type Contour = readonly Point[];
 
+// wave shapes
 const width = 1600;
 const rearTop: Contour = [
   [0, 564], [158, 514], [280, 585], [441, 625],
@@ -56,6 +57,7 @@ function MotionPath({ id, draw }: { id: string; draw: (phase: number) => string 
   );
 }
 
+// background particles
 function particleField() {
   let seed = 641;
   function random() {
@@ -85,6 +87,7 @@ function particleField() {
 
 const dust = particleField();
 
+// wave background animation
 export function LandingTide() {
   const svgRef = useRef<SVGSVGElement>(null);
 

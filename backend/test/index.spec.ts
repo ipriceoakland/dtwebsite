@@ -4,6 +4,7 @@ import worker from "../src/index";
 
 const IncomingRequest = Request<unknown, IncomingRequestCfProperties>;
 
+// basic worker health tests
 describe("Deltatime API", () => {
 	it("returns the API status message when called directly", async () => {
 		const request = new IncomingRequest("http://example.com/");

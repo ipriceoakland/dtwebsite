@@ -1,3 +1,4 @@
+-- rebuild tables to add google sign in
 CREATE TABLE users_new (
   id INTEGER PRIMARY KEY,
   phone_e164 TEXT UNIQUE
@@ -59,6 +60,7 @@ CREATE TABLE sessions_new (
   expires_at INTEGER NOT NULL
 );
 
+-- copy old data over
 INSERT INTO users_new (id, phone_e164, timezone, display_name, opted_out, created_at, updated_at)
 SELECT id, phone_e164, timezone, display_name, opted_out, created_at, updated_at
 FROM users;
@@ -83,6 +85,7 @@ INSERT INTO sessions_new (token_hash, user_id, created_at, expires_at)
 SELECT token_hash, user_id, created_at, expires_at
 FROM sessions;
 
+-- swap in new tables and indexes
 DROP TABLE delivery_attempts;
 DROP TABLE reminders;
 DROP TABLE inbound_messages;

@@ -6,6 +6,7 @@ CREATE TABLE push_schedule (
 
 INSERT INTO push_schedule (id, activated_at) VALUES (1, unixepoch());
 
+-- track push delivery per device
 CREATE TABLE push_reminder_deliveries (
   id INTEGER PRIMARY KEY,
   reminder_id INTEGER NOT NULL REFERENCES reminders(id) ON DELETE CASCADE,

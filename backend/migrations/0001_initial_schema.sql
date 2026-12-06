@@ -1,6 +1,7 @@
 -- Migration number: 0001 	 2026-11-04T18:43:41.297Z
 
 
+-- user accounts
 CREATE TABLE users (
   id INTEGER PRIMARY KEY,
   phone_e164 TEXT NOT NULL UNIQUE
@@ -12,6 +13,7 @@ CREATE TABLE users (
   updated_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 
+-- incoming sms logs
 CREATE TABLE inbound_messages (
   message_sid TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -23,6 +25,7 @@ CREATE TABLE inbound_messages (
   received_at INTEGER NOT NULL
 );
 
+-- reminders table
 CREATE TABLE reminders (
   id INTEGER PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -41,6 +44,7 @@ CREATE TABLE reminders (
   updated_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 
+-- sms send history
 CREATE TABLE delivery_attempts (
   id INTEGER PRIMARY KEY,
   reminder_id INTEGER NOT NULL REFERENCES reminders(id) ON DELETE CASCADE,
@@ -52,6 +56,7 @@ CREATE TABLE delivery_attempts (
   attempted_at INTEGER NOT NULL
 );
 
+-- login sessions and codes
 CREATE TABLE sessions (
   token_hash TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -67,6 +72,7 @@ CREATE TABLE login_codes (
   expires_at INTEGER NOT NULL
 );
 
+-- lookup indexes
 CREATE INDEX idx_reminders_due
   ON reminders(status, remind_at);
 CREATE INDEX idx_reminders_user

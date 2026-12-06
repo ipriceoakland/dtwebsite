@@ -1,5 +1,6 @@
 @import "tailwindcss";
 
+/* theme colors */
 :root {
   --background: #fafafa;
   --foreground: #18181b;
@@ -158,6 +159,7 @@ body {
   background: var(--subtle);
 }
 
+/* desktop split layout */
 .schedule-layout {
   --sidebar-width: 450px;
   display: grid;
@@ -274,6 +276,7 @@ body {
   background: var(--background);
 }
 
+/* chat sidebar */
 .schedule-side {
   --chat-height: 55%;
   --sidebar-gap: 6px;
@@ -392,6 +395,7 @@ body {
   cursor: default;
 }
 
+/* upcoming reminders list */
 .schedule-upcoming-list {
   min-height: 0;
   flex: 1 1 0;
@@ -864,6 +868,7 @@ body {
   display: none;
 }
 
+/* mobile layout */
 @media (max-width: 767px) {
   body:has(.schedule-app) {
     background: #0a0a0b;
@@ -997,6 +1002,7 @@ body {
     font-size: 13px;
   }
 
+  /* mobile chat */
   .mobile-chat:not([hidden]) {
     display: flex;
     min-height: 0;
@@ -1089,6 +1095,7 @@ body {
     min-height: 52px;
   }
 
+  /* mobile upcoming cards */
   .mobile-reminder-days {
     display: grid;
     gap: 22px;
@@ -1200,6 +1207,7 @@ body {
     font-weight: 600;
   }
 
+  /* mobile bottom nav */
   .mobile-nav {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -1289,6 +1297,7 @@ body {
   }
 }
 
+/* notification settings */
 .notification-settings {
   margin-top: 16px;
   padding-top: 16px;

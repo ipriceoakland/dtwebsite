@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react
 import { LandingTide } from "./landing-tide";
 import { parseReminder } from "./parse-reminder";
 
+// example prompts
 const examples = [
   { label: "Send the draft Friday", text: "Remind me Friday at 4 PM to send the draft" },
   { label: "Study in 20 minutes", text: "Remind me in 20 minutes to study" },
@@ -39,6 +40,7 @@ export function Landing() {
   const signInFailed = useSyncExternalStore(subscribe, getSignInFailed, () => false);
   const example = examples[exampleIndex];
 
+  // check if already signed in
   useEffect(() => {
     const controller = new AbortController();
     async function checkSession() {
@@ -62,6 +64,7 @@ export function Landing() {
     };
   }, []);
 
+  // rotate example text
   useEffect(() => {
     if (interacting || draft || preview) return;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -73,6 +76,7 @@ export function Landing() {
     return () => window.clearInterval(timer);
   }, [draft, interacting, preview]);
 
+  // show local reminder preview
   function previewReminder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsed = parseReminder(draft.trim() || example.text);
@@ -111,6 +115,7 @@ export function Landing() {
           <p className="landing-auth-error" role="alert">Google sign-in couldn’t be completed. Try signing in again.</p>
         )}
 
+        {/* try a reminder box */}
         <section className="landing-demo" aria-label="Try a reminder">
           <form className="landing-composer" onSubmit={previewReminder}>
             <div className="landing-input-wrap">

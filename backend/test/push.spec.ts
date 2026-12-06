@@ -8,6 +8,7 @@ import identities from "../migrations/0002_add_google_identity.sql?raw";
 import pushSchema from "../migrations/0003_add_web_push.sql?raw";
 
 it("sends a rate-limited test to the signed-in device and removes an expired subscription", async () => {
+  // set up test db and users
   const db = env.deltatime_dev;
   for (const sql of [schema, identities, pushSchema]) {
     const statements = sql.replace(/^--.*$/gm, "").split(";").map((s) => s.trim()).filter(Boolean);
@@ -21,6 +22,7 @@ it("sends a rate-limited test to the signed-in device and removes an expired sub
       .bind(createHash("sha256").update(token).digest("hex"), user!.id).run();
   }
 
+  // fake push keys and request helper
   const origin = "https://deltatime.example";
   const vapid = generateVAPIDKeys();
   const localEnv = {
@@ -45,12 +47,14 @@ it("sends a rate-limited test to the signed-in device and removes an expired sub
     }), localEnv);
   const keys = { p256dh: key.getPublicKey().toString("base64url"), auth: randomBytes(16).toString("base64url") };
 
+  // check bad origins, duplicates, and auth
   expect((await request("enable", 0, keys, "https://other.example")).status).toBe(403);
   expect((await request("enable", 0, { ...keys, endpoint: "https://other.example/push" })).status).toBe(400);
   expect((await request("enable", 0, keys)).status).toBe(200);
   expect((await request("enable", 1, keys)).status).toBe(409);
   expect((await request("test", 1)).status).toBe(404);
 
+  // mock fetch to test push sending, rate limit, and expired device
   const deliver = vi.fn(async (url: string, init: RequestInit) => {
     expect(url).toBe(endpoint);
     expect(init.redirect).toBe("manual");
