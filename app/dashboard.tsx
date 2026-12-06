@@ -31,6 +31,7 @@ type ReminderChange =
   | { kind: "save"; id?: number; body: string; remindAt: number; chatText?: string }
   | { kind: "delete"; id: number; chatText?: string; chatReply?: string };
 
+// convert backend unix seconds to js milliseconds
 function fromApiReminder({ id, body, remind_at, status }: ApiReminder): Reminder {
   return { id, body, remindAt: remind_at * 1000, status };
 }
@@ -46,6 +47,7 @@ type Account = { user: { display_name: string | null } | null } | { error: true 
 
 const signInDraftKey = "deltatime.sign-in-draft";
 
+// bottom nav tabs and date/time formatters
 const mobileTabs = [
   { id: "upcoming", label: "Upcoming", icon: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm0-15v5l3 2" },
   { id: "chat", label: "Chat", icon: "M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.6-3.2A8.5 8.5 0 1 1 21 11.5Z" },
@@ -82,6 +84,7 @@ const getTodayStart = () => new Date().setHours(0, 0, 0, 0);
 const getTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const getSignInFailed = () => new URLSearchParams(window.location.search).get("signin") === "failed";
 
+// build calendar grid cells for a given month offset
 function getMonth(anchor: Date, offset: number) {
   const first = new Date(anchor.getFullYear(), anchor.getMonth() + offset, 1);
   const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
@@ -95,6 +98,7 @@ function getMonth(anchor: Date, offset: number) {
   });
   return { first, cells };
 }
+// track day cell scroll overflow and hide clipped items
 function ScrollableReminders({ children }: { children: ReactNode }) {
   const listRef = useRef<HTMLUListElement>(null);
   const [hasMoreBelow, setHasMoreBelow] = useState(false);
@@ -153,6 +157,7 @@ function ScrollableReminders({ children }: { children: ReactNode }) {
   );
 }
 
+// main calendar, chat, and upcoming reminders dashboard
 export function Dashboard() {
   const todayStart = useSyncExternalStore(subscribe, getTodayStart, () => 0);
   const timeZone = useSyncExternalStore(subscribe, getTimeZone, () => "");
@@ -186,6 +191,7 @@ export function Dashboard() {
     setChat((previous) => [...previous, { id, text, reply, tone }]);
   }
 
+  // fetch user reminders on load and reload on back/forward cache
   useEffect(() => {
     const controller = new AbortController();
 
@@ -225,12 +231,14 @@ export function Dashboard() {
     };
   }, [loadAttempt]);
 
+  // keep chat scrolled to the newest message
   useEffect(() => {
     for (const log of [chatLogRef.current, mobileChatLogRef.current]) {
       if (log) log.scrollTop = log.scrollHeight;
     }
   }, [chat, mobileTab]);
 
+  // adjust layout height when mobile keyboard opens
   useEffect(() => {
     const viewport = window.visualViewport;
     const app = appRef.current;
@@ -252,6 +260,7 @@ export function Dashboard() {
     };
   }, []);
 
+  // restore saved chat draft after google sign in
   useEffect(() => {
     try {
       const draft = sessionStorage.getItem(signInDraftKey);
@@ -273,6 +282,7 @@ export function Dashboard() {
     }
   }
 
+  // send mobile chat prompt or redirect to sign in first
   function submitMobileChat() {
     if (!prompt.trim() || savingRef.current) return;
     if (loadState === "signed-out") {
@@ -283,6 +293,7 @@ export function Dashboard() {
     if (loadState === "ready") submitPrompt();
   }
 
+  // open account modal and check current session
   async function openAccount() {
     setView({ kind: "account" });
     setAccount(null);
@@ -295,11 +306,13 @@ export function Dashboard() {
     }
   }
 
+  // show brief status toast at the bottom
   function showToast(message: string) {
     setToast(message);
     setTimeout(() => setToast((t) => (t === message ? "" : t)), 3000);
   }
 
+  // save, edit, or delete a reminder via the api
   async function changeReminder(change: ReminderChange, source: "prompt" | "form") {
     if (savingRef.current || loadState !== "ready") return;
 
@@ -340,6 +353,7 @@ export function Dashboard() {
         return;
       }
 
+      // update local state and chat log after api succeeds
       if (change.kind === "delete") {
         setReminders((previous) => previous.filter((reminder) => reminder.id !== id));
         if (source === "prompt") {
@@ -378,6 +392,7 @@ export function Dashboard() {
     }
   }
 
+  // parse chat input and run the matching action
   function submitPrompt() {
     const text = prompt.trim();
     if (!text) return;
@@ -431,6 +446,7 @@ export function Dashboard() {
     byDay.set(key, [...(byDay.get(key) ?? []), r]);
   }
 
+  // derive visible calendar months and upcoming list
   const today = new Date(todayStart);
   const visibleMonth = todayStart > 0 ? getMonth(today, monthOffset) : null;
   const mobileMonths = todayStart > 0
@@ -451,6 +467,7 @@ export function Dashboard() {
     upcomingByDay.set(day, [...(upcomingByDay.get(day) ?? []), reminder]);
   }
 
+  // drag handlers for resizing sidebar width and chat height
   function startResize(event: ReactPointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0) return;
 
@@ -511,6 +528,7 @@ export function Dashboard() {
     }
   }
 
+  // render a single calendar day cell
   function renderDay(day: Date) {
     const start = day.getTime();
     const items = byDay.get(start) ?? [];
@@ -575,6 +593,7 @@ export function Dashboard() {
     );
   }
 
+  // render full month grid with weekday headers
   function renderMonthGrid(cells: (Date | null)[]) {
     return (
       <div className="calendar">
@@ -591,6 +610,7 @@ export function Dashboard() {
     );
   }
 
+  // render chat history bubbles
   function renderMessages() {
     return chat.map(({ id, text, reply, tone }) => (
       <div className="schedule-chat-exchange" key={id}>
@@ -602,6 +622,7 @@ export function Dashboard() {
     ));
   }
 
+  // desktop upcoming reminders list
   function renderUpcoming() {
     if (upcoming.length === 0) {
       return (
@@ -627,6 +648,7 @@ export function Dashboard() {
     );
   }
 
+  // mobile upcoming view grouped by day with quick done checks
   function renderMobileUpcoming() {
     if (upcoming.length === 0) return renderUpcoming();
 
@@ -725,6 +747,7 @@ export function Dashboard() {
           </p>
         )}
 
+        {/* mobile tabs: chat, upcoming, and scrollable calendar */}
         <section className="mobile-chat" hidden={mobileTab !== "chat"} aria-labelledby="mobile-chat-title">
           <div className="mobile-view-header">
             <h1 id="mobile-chat-title">Text Delta</h1>
@@ -813,6 +836,7 @@ export function Dashboard() {
           </section>
         </div>
 
+        {/* desktop split layout: calendar on left, chat and upcoming on right */}
         <div className="schedule-layout">
           <section className="schedule-card schedule-desktop-calendar" aria-labelledby="schedule-title">
             <h1 id="schedule-title" className="schedule-title">Schedule</h1>
@@ -927,6 +951,7 @@ export function Dashboard() {
         </div>
       </main>
 
+      {/* mobile bottom tab bar */}
       <nav className="mobile-nav" aria-label="Main navigation">
         {mobileTabs.map(({ id, label, icon }) => (
           <button
@@ -943,6 +968,7 @@ export function Dashboard() {
         ))}
       </nav>
 
+      {/* help and mark-done confirmation modals */}
       {view?.kind === "help" && (
         <Modal title="Text Delta" small onClose={() => setView(null)}>
           <p className="mobile-help-intro">Tell Delta what to remember and when. For example:</p>
@@ -1091,6 +1117,7 @@ export function Dashboard() {
         />
       )}
 
+      {/* account modal with sign-in status and push settings */}
       {view?.kind === "account" && (
         <Modal title="Account" onClose={() => setView(null)}>
           <dl className="details">
