@@ -20,6 +20,7 @@ const dueCondition = `
 type ClaimedReminder = { id: number; user_id: number; body: string; attempts: number };
 type Delivery = { id: number; endpoint: string; p256dh: string; auth: string; attempts: number };
 
+// find due reminders and send push alerts
 export async function runScheduledPush(env: PushEnv, now = Math.floor(Date.now() / 1000)) {
   const config = getWebPushConfig(env);
   if (!config) {
@@ -34,6 +35,7 @@ export async function runScheduledPush(env: PushEnv, now = Math.floor(Date.now()
   `).bind(now, now, remindersPerRun).all<{ id: number }>();
 
   for (const { id } of due.results) {
+    // lock the reminder so another run doesnt double send
     const reminder = await db.prepare(`
       UPDATE reminders
       SET status = 'sending', attempts = attempts + 1, locked_until = ?, updated_at = ?
@@ -56,6 +58,7 @@ export async function runScheduledPush(env: PushEnv, now = Math.floor(Date.now()
       `).bind(id),
     ]);
 
+    // send pushes to up to 3 pending devices for this reminder
     const deliveries = await db.prepare(`
       SELECT d.id, s.endpoint, s.p256dh, s.auth, d.attempts
       FROM push_reminder_deliveries d
@@ -71,6 +74,7 @@ export async function runScheduledPush(env: PushEnv, now = Math.floor(Date.now()
       }, { title: "Deltatime", body: reminder.body }, { topic: "reminder-" + id, ttl: 300 }),
     })));
 
+    // record delivery results and drop dead subscriptions
     const updates = results.flatMap(({ delivery, result }) => {
       const status = result === "retry" && delivery.attempts + 1 < maxAttemptsPerDevice
         ? "pending" : result === "accepted" ? "accepted" : "failed";
@@ -86,6 +90,7 @@ export async function runScheduledPush(env: PushEnv, now = Math.floor(Date.now()
     });
     if (updates.length) await db.batch(updates);
 
+    // mark reminder sent, failed, or retry later
     const counts = await db.prepare(`
       SELECT COUNT(CASE WHEN status = 'pending' AND endpoint IS NOT NULL THEN 1 END) AS pending,
              COUNT(CASE WHEN status = 'accepted' THEN 1 END) AS accepted

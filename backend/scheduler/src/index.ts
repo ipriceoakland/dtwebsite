@@ -3,6 +3,7 @@ type SchedulerEnv = Env & {
 	SIMULATE_SMS_OUTCOME?: string;
 };
 
+// fake sms delivery outcomes for local testing
 function simulateSms(outcome: string | undefined) {
 	switch (outcome) {
 		case undefined:
@@ -17,12 +18,14 @@ function simulateSms(outcome: string | undefined) {
 	}
 }
 export default {
+	// dev cron that simulates sending due sms reminders
 	async scheduled(controller, env): Promise<void> {
 		if (env.SIMULATE_SMS !== "true") return;
         const result = simulateSms(env.SIMULATE_SMS_OUTCOME);
 
 		const now = Math.floor(controller.scheduledTime / 1000);
 		const db = env.deltatime_dev;
+		// release expired locks from stuck runs
         await db
 	        .prepare(
                 `UPDATE reminders
@@ -32,6 +35,7 @@ export default {
             .bind(now, now)
             .run();
 
+		// grab next batch of due reminders
 		const due = await db
 			.prepare(
 				`SELECT id FROM reminders
@@ -44,6 +48,7 @@ export default {
 
 		let processed = 0;
 		for (const { id } of due.results) {
+	// claim reminder and log simulated delivery
 	const claim = await db
 		.prepare(
 			`UPDATE reminders

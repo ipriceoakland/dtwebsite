@@ -1,4 +1,5 @@
 /* global self */
+// show browser notification when a push arrives
 self.addEventListener("push", (event) => {
   let payload;
   try {
@@ -12,6 +13,7 @@ self.addEventListener("push", (event) => {
   ));
 });
 
+// focus open calendar tab or open a new one on click
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const destination = new URL("/calendar", self.location.origin).href;

@@ -11,6 +11,7 @@ function json(body: object, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
+// map push errors to safe log strings
 function pushFailureReason(error: unknown): string {
   if (!(error instanceof Error)) return "unknown";
   const message = error.message;
@@ -46,11 +47,13 @@ type WebPushConfig = { publicKey: string; privateKey: string; subject: string };
 type PushKeys = { p256dh: string; auth: string };
 type DeliveryResult = "accepted" | "expired" | "retry" | "failed";
 
+// grab vapid keys from worker env
 export function getWebPushConfig(env: PushEnv): WebPushConfig | null {
   const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey, VAPID_SUBJECT: subject } = env;
   return publicKey && privateKey && subject ? { publicKey, privateKey, subject } : null;
 }
 
+// encrypt and send a single web push message
 export async function deliverWebPush(
   config: WebPushConfig,
   rawEndpoint: string,
@@ -97,6 +100,7 @@ export async function deliverWebPush(
   }
 }
 
+// handle /api/notifications requests
 export async function handlePushRequest(request: Request, env: PushEnv) {
   if (request.method !== "GET" && request.method !== "POST") {
     return json({ error: "Method not allowed." }, 405);
@@ -109,6 +113,7 @@ export async function handlePushRequest(request: Request, env: PushEnv) {
   const userId = await getSessionUserId(request, env.deltatime_dev);
   if (userId === null) return json({ error: "Sign in to manage notifications." }, 401);
   const config = getWebPushConfig(env);
+  // return public vapid key for browser setup
   if (request.method === "GET") {
     if (!config) return json({ error: "Web Push hasn’t been configured yet." }, 503);
     return json({ publicKey: config.publicKey });
@@ -126,11 +131,13 @@ export async function handlePushRequest(request: Request, env: PushEnv) {
   if (!endpoint) return json({ error: "This browser’s push service isn’t supported yet." }, 400);
   const db = env.deltatime_dev;
 
+  // check if this device is already subscribed
   if (action === "status") {
     const saved = await db.prepare("SELECT 1 FROM push_subscriptions WHERE endpoint = ? AND user_id = ?")
       .bind(endpoint, userId).first();
     return json({ enabled: Boolean(saved) });
   }
+  // remove device subscription
   if (action === "disable") {
     await db.prepare("DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?")
       .bind(endpoint, userId).run();
@@ -140,6 +147,7 @@ export async function handlePushRequest(request: Request, env: PushEnv) {
     return json({ error: "Web Push hasn’t been configured yet." }, 503);
   }
 
+  // save or update browser push keys
   if (action === "enable") {
     if (typeof p256dh !== "string" || !/^[A-Za-z0-9_-]{87}$/.test(p256dh) ||
         typeof auth !== "string" || !/^[A-Za-z0-9_-]{22}$/.test(auth)) {
@@ -156,6 +164,7 @@ export async function handlePushRequest(request: Request, env: PushEnv) {
     }, 409);
   }
 
+  // send a test push with a 30 second cooldown
   if (action !== "test") return json({ error: "Unknown notification action." }, 400);
   const subscription = await db.prepare(
     "SELECT p256dh, auth FROM push_subscriptions WHERE endpoint = ? AND user_id = ?",
