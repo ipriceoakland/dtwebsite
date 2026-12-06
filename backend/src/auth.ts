@@ -4,10 +4,12 @@ export type AuthEnv = Env & {
 	GOOGLE_REDIRECT_URI?: string;
 };
 
+// cookie names and 7 day session limit
 const sessionCookie = "dt_session";
 const oauthCookie = "dt_google_flow";
 const sessionLifetime = 7 * 24 * 60 * 60;
 
+// token and hashing helpers
 function base64Url(bytes: Uint8Array): string {
 	return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
@@ -24,6 +26,7 @@ async function hashSessionToken(token: string): Promise<string> {
 	return Array.from(await sha256(token), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+// pull cookie values and build set-cookie headers
 function readCookie(request: Request, name: string): string | undefined {
 	return request.headers.get("Cookie")?.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`))?.[1];
 }
@@ -38,6 +41,7 @@ function cookie(name: string, value: string, maxAge: number, redirect: URL): str
 	return `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
 }
 
+// look up active user from session cookie
 async function getSessionUser(request: Request, db: D1Database) {
 	const token = readSessionToken(request);
 	if (!token) return null;
@@ -54,6 +58,7 @@ export async function getSessionUserId(request: Request, db: D1Database): Promis
 	return (await getSessionUser(request, db))?.id ?? null;
 }
 
+// load google oauth env vars and check redirect url
 function getGoogleConfig(env: AuthEnv) {
 	const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret, GOOGLE_REDIRECT_URI: uri } = env;
 	if (!clientId || !clientSecret || !uri) return null;
@@ -76,6 +81,7 @@ function redirectWithCookies(location: URL, cookies: string[]): Response {
 	return new Response(null, { status: 303, headers });
 }
 
+// start google oauth flow with pkce and save state cookie
 async function startGoogleSignIn(config: GoogleConfig): Promise<Response> {
 	const state = randomToken();
 	const verifier = randomToken();
@@ -97,6 +103,7 @@ async function startGoogleSignIn(config: GoogleConfig): Promise<Response> {
 	]);
 }
 
+// handle google callback and verify state cookie
 async function finishGoogleSignIn(request: Request, db: D1Database, config: GoogleConfig): Promise<Response> {
 	const params = new URL(request.url).searchParams;
 	const code = params.get("code");
@@ -114,6 +121,7 @@ async function finishGoogleSignIn(request: Request, db: D1Database, config: Goog
 		return failed("Sign-in state did not match. Start a new attempt in one tab.");
 	}
 
+	// swap auth code for tokens
 	const response = await fetch("https://oauth2.googleapis.com/token", {
 		method: "POST",
 		redirect: "manual",
@@ -145,6 +153,7 @@ async function finishGoogleSignIn(request: Request, db: D1Database, config: Goog
 	} catch {
 		return failed("Could not decode Google's ID token.");
 	}
+	// check token nonce, issuer, and expiry
 	const now = Math.floor(Date.now() / 1000);
 	if (claims?.nonce !== nonce) return failed("Google's ID token nonce did not match the sign-in attempt.");
 	if (
@@ -154,6 +163,7 @@ async function finishGoogleSignIn(request: Request, db: D1Database, config: Goog
 		typeof claims.sub !== "string" || !claims.sub
 	) return failed("Google's ID token failed issuer, audience, expiry, or account ID validation.");
 
+	// create user if new and start a session
 	const token = randomToken();
 	const displayName = typeof claims.name === "string" ? claims.name : null;
 	try {
@@ -180,6 +190,7 @@ async function finishGoogleSignIn(request: Request, db: D1Database, config: Goog
 	]);
 }
 
+// route auth endpoints and check allowed methods
 export async function handleAuthRequest(request: Request, env: AuthEnv, path: string): Promise<Response> {
 	const routes = new Map([
 		["/api/auth/session", "GET"],
@@ -218,6 +229,7 @@ export async function handleAuthRequest(request: Request, env: AuthEnv, path: st
 		}
 	}
 
+	// sign out and clear session cookie
 	if (request.headers.get("Origin") !== config.redirect.origin) {
 		return new Response("Forbidden", { status: 403 });
 	}

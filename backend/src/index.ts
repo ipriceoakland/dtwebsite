@@ -3,12 +3,14 @@ import { handlePushRequest, type PushEnv } from "./push";
 import { runScheduledPush } from "./scheduled-push";
 
 export default {
+	// cron job for sending due push reminders
 	async scheduled(_controller, env): Promise<void> {
 		await runScheduledPush(env);
 	},
 
 	async fetch(request, env): Promise<Response> {
 		const path = new URL(request.url).pathname;
+		// auth and push routes
 		if (path.startsWith("/api/auth/")) {
 			return handleAuthRequest(request, env, path);
 		}
@@ -21,6 +23,7 @@ export default {
 				});
 			}
 		}
+			// local sms test route, only enabled in dev
 			if (path === "/sms/inbound" && request.method === "POST") {
 				if (env.LOCAL_SMS_TEST !== "true") {
 			return new Response("Not found", { status: 404 });
@@ -47,6 +50,7 @@ export default {
 			);
 		}
 
+		// parse "remind me in X minutes to ..." text
 		const match = /^remind me in (\d{1,4}) minutes? to (.+)$/i.exec(body.trim());
 		const minutes = match ? Number(match[1]) : 0;
 
@@ -68,6 +72,7 @@ export default {
 			return Response.json({ error: "Task is too long" }, { status: 400 });
 		}
 
+		// look up test user by phone number
 		const user = await db
 			.prepare("SELECT id FROM users WHERE phone_e164 = ?")
 			.bind(sender)
@@ -77,6 +82,7 @@ export default {
 			return Response.json({ error: "Unknown test sender" }, { status: 404 });
 		}
 
+		// save message and reminder together, skip duplicates
 		const [, inserted, saved] = await db.batch([
 			db.prepare(
 				`INSERT INTO inbound_messages
@@ -113,6 +119,7 @@ export default {
 			return new Response("Deltatime API is running");
 		}
 
+		// quick db health check
 		if (path === "/health") {
 			try {
 				await env.deltatime_dev
@@ -130,6 +137,7 @@ export default {
 				);
 			}
 		}
+		// block cross-origin writes to reminder routes
 		const reminderMatch = path.match(/^\/api\/reminders\/([0-9]+)$/);
 		if ((path === "/api/reminders" || reminderMatch) && ["POST", "PATCH", "DELETE"].includes(request.method)) {
 			const origin = request.headers.get("Origin");
@@ -139,6 +147,7 @@ export default {
 			}
 		}
 
+// update or cancel a single reminder
 if (reminderMatch) {
 	const reminderId = Number(reminderMatch[1]);
 
@@ -163,6 +172,7 @@ if (reminderMatch) {
 			);
 		}
 
+		// soft delete by marking pending reminder cancelled
 		if (request.method === "DELETE") {
 			const reminder = await env.deltatime_dev
 				.prepare(
@@ -184,6 +194,7 @@ if (reminderMatch) {
 			return Response.json({ reminder });
 		}
 
+		// parse and check patch fields
 		let input: unknown;
 		try {
 			input = await request.json();
@@ -245,6 +256,7 @@ if (reminderMatch) {
 			remindAt = data.remind_at;
 		}
 
+		// only overwrite fields that were sent
 		const reminder = await env.deltatime_dev
 			.prepare(
 				`UPDATE reminders
@@ -272,6 +284,7 @@ if (reminderMatch) {
 		);
 	}
 }
+		// create a new reminder
 		if (path === "/api/reminders" && request.method === "POST") {
 	try {
 		const userId = await getSessionUserId(
@@ -308,6 +321,7 @@ if (reminderMatch) {
 			typeof data.body === "string" ? data.body.trim() : "";
 		const remindAt = data.remind_at;
 
+		// make sure text fits and time is in the future
 		if (body.length < 1 || body.length > 320) {
 			return Response.json(
 				{ error: "Description must be 1–320 characters" },
@@ -346,6 +360,7 @@ if (reminderMatch) {
 		);
 	}
 }
+		// get all reminders for the logged in user
 		if (path === "/api/reminders") {
 			if (request.method !== "GET") {
 				return Response.json(
