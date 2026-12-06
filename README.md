@@ -1,36 +1,40 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Deltatime (Δt)
 
-## Getting Started
+Deltatime is a full-stack reminder web app where you schedule and manage reminders the way you'd text them — no clunky date pickers required.
 
-First, run the development server:
+## What Makes It Stand Out
+
+- **Custom Natural-Language Parser (No LLM API needed)**: Built from scratch in TypeScript to parse free-form text like *"Remind me Friday at 4 PM to send the draft"*, *"stretch in 1h 30m"*, *"quarter to 6"*, or *"the 15th at 9am"*, while keeping task text clean (even preserving phrasal verbs like *"turn the light on"* and ignoring fractions like *"1/2 gallon"*).
+- **Conversational Chat Commands**: Add, list, undo, or remove reminders directly from chat (*"cancel call Mom"*, *"remove my 4pm reminder"*, *"what do I have tomorrow?"*), complete with fuzzy matching and numbered disambiguation when multiple reminders match.
+- **Real Web Push Notifications**: End-to-end VAPID Web Push with a browser service worker, scheduled cron delivery, database locking so reminders never double-send, per-device retry handling, and iOS Home Screen web app support.
+- **Full-Stack Auth & Storage**: Cloudflare Workers API backed by Cloudflare D1 (SQLite) with Google OAuth 2.0 (PKCE), hashed session cookies, and origin protection.
+- **Desktop + Mobile UI**: Resizable split-pane calendar, chat, and upcoming list on desktop; dedicated tabbed interface on mobile; plus a landing page with a live parser preview before you even sign in.
+
+## Tech Stack
+
+- **Frontend**: Next.js, React, TypeScript, CSS, Web Push Service Worker (deployed with Vinext / Cloudflare)
+- **Backend**: Cloudflare Workers, Cloudflare D1 (SQLite), Google OAuth 2.0, `web-push`
+- **Testing**: Node test runner (`tests/`) and Vitest + Cloudflare Workers test pool (`backend/test/`)
+
+## Project Structure
+
+- `app/` — Landing page, calendar dashboard, reminder form, notification settings, and natural-language/chat parsers
+- `backend/` — Cloudflare Worker API, Google auth, Web Push delivery, scheduled cron worker, and D1 SQL migrations
+- `public/` — Web app manifest, icons, and push service worker (`deltatime-push.js`)
+- `tests/` — Unit tests for the reminder and chat parsers
+
+## Running Locally
 
 ```bash
+# frontend
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+
+# backend worker
+cd backend
+npm install
+npm run dev
+
+# parser tests
+node --experimental-strip-types --test tests/parse-reminder.test.ts tests/parse-chat.test.ts
 ```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
