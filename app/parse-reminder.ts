@@ -17,6 +17,7 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
+// word to number lookup for relative time phrases
 const numberWords: Record<string, number> = {
   a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
   eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20,
@@ -33,6 +34,7 @@ const PARTS = `${PART}(?:(?:\\s*(?:,\\s*and|,|and)\\s*|\\s+)${PART})*(?:\\s+and\
 const FRAC_HOUR =
   "(?:(?:a\\s+)?half\\s+(?:(?:of\\s+)?an?\\s+)?hour|(?:a\\s+)?quarter\\s+(?:of\\s+an?\\s+)?hour)";
 
+// weekday, month, and fraction guard patterns
 const weekdayIndex: Record<string, number> = {
   sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6,
 };
@@ -65,6 +67,7 @@ export function parseReminder(text: string, now = new Date()): ParseResult {
   let rest = ` ${text.trim()} `;
   const removed: RemovedSpan[] = [];
 
+  // helpers to match a phrase and blank it out so it isnt matched twice
   function blankMatch(m: RegExpExecArray) {
     const start = m.index;
     const end = start + m[0].length;
@@ -166,6 +169,7 @@ export function parseReminder(text: string, now = new Date()): ParseResult {
     if (!day) return { ok: false, error: "That date doesn’t exist." };
   }
 
+  // build a local date and roll forward a year if it already passed
   function calendarDay(month: number, date: number, yearText?: string) {
     let year = yearText
       ? Number(yearText.length === 2 ? `20${yearText}` : yearText)
@@ -246,6 +250,7 @@ export function parseReminder(text: string, now = new Date()): ParseResult {
   } else if (
     (m = take(new RegExp(`\\b${AT}(a\\s+quarter|half|quarter|\\d{1,2})\\s+(past|after|to|till|til|before)\\s+(\\d{1,2})(?:\\s*([ap])\\.?\\s?m\\b\\.?|\\b)`, "i")))
   ) {
+    // handle "quarter past 5", "10 to 6", etc
     const amount = m[1].toLowerCase();
     const mins =
       amount === "half" ? 30 : amount.includes("quarter") ? 15 : Number(amount);
@@ -298,6 +303,7 @@ export function parseReminder(text: string, now = new Date()): ParseResult {
     meridiem = "pm";
   }
 
+  // check clock bounds and convert am/pm to 24h
   if (hour !== null) {
     if (hour > 23 || hour < 0 || minute > 59 || minute < 0) {
       return { ok: false, error: "That time doesn’t look right." };
@@ -359,6 +365,7 @@ export function parseReminder(text: string, now = new Date()): ParseResult {
     };
   }
 
+  // reject past times and clean up the remaining task text
   if (remindAt <= now.getTime()) {
     return {
       ok: false,
@@ -381,10 +388,12 @@ export function parseReminder(text: string, now = new Date()): ParseResult {
   return { ok: true, body, remindAt };
 }
 
+// build timestamp from a date plus hour and minute
 function at(day: Date, hour: number, minute: number) {
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute).getTime();
 }
 
+// verb lists so we dont strip words like "turn on" or "check in"
 const PHRASAL_ON_VERBS =
   /\b(?:turn|switch|put|keep|leave|power|boot|try|pass|bring|take|hold|hang|log|sign|work|move|carry|focus|check|count|rely)\b/i;
 const PHRASAL_IN_VERBS =
@@ -439,6 +448,7 @@ function cleanBody(text: string, removed: RemovedSpan[]) {
     }
   }
 
+  // trim reminder lead-ins and leftover punctuation
   s = s.replace(/\s+/g, " ").trim();
   s = s.replace(
     /^(?:(?:hey|hi|ok|okay|please|pls|can you|could you|would you|will you)[\s,]+)*(?:remind me|remember|reminder|don'?t forget|set a reminder)\b[\s,:]*/i,

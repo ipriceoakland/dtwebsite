@@ -36,6 +36,7 @@ const longDateFormat = new Intl.DateTimeFormat(undefined, {
   day: "numeric",
 });
 
+// prefixes and lookup tables for chat commands
 const POLITE_PREFIX =
   /^(?:(?:hey(?:\s+delta)?|delta|hi|hello|ok|okay|please|pls|can\s+you|could\s+you|would\s+you|will\s+you)[\s,]+)*/i;
 
@@ -96,6 +97,7 @@ const WEEKDAY_NAMES = [
   "Saturday",
 ];
 
+// common words ignored when matching reminder text
 const FILLER_WORDS = new Set([
   "my",
   "the",
@@ -123,6 +125,7 @@ const FILLER_WORDS = new Set([
   "done",
 ]);
 
+// date and reply formatting helpers
 function isSameLocalDay(a: Date, b: Date): boolean {
   return (
     a.getFullYear() === b.getFullYear() &&
@@ -146,6 +149,7 @@ function formatWhen(remindAt: number, now: Date): string {
   return `${formatDayLabel(target, now)} at ${timeFormat.format(target)}`;
 }
 
+// build confirmation text after creating or deleting a reminder
 export function formatCreatedReply(body: string, remindAt: number, now = new Date()): string {
   const target = new Date(remindAt);
   const dayLabel = formatDayLabel(target, now);
@@ -165,6 +169,7 @@ function stripPolitePrefix(text: string): string {
   return text.trim().replace(POLITE_PREFIX, "").trim();
 }
 
+// turn replies like "2" or "the second one" into a 1-based index
 function parseDisambiguationSelection(text: string): number | null {
   const cleaned = text
     .trim()
@@ -185,6 +190,7 @@ function parseDisambiguationSelection(text: string): number | null {
   return null;
 }
 
+// resolve follow-up reply when multiple delete matches were shown
 function handlePendingChoice(
   trimmed: string,
   pendingChoice: PendingDisambiguation,
@@ -234,6 +240,7 @@ function handlePendingChoice(
   return null;
 }
 
+// check if user wants to undo the last reminder
 function isUndoRequest(withoutPolite: string): boolean {
   const s = withoutPolite.replace(/(?:\s+please)?[.!?]*$/, "").trim();
   if (
@@ -259,6 +266,7 @@ function formatUndoNonPendingStatus(status: ChatReminder["status"]): string {
   }
 }
 
+// pull out what reminder the user wants to remove or mark done
 function extractDeleteTarget(withoutPolite: string): string | null {
   const s = withoutPolite.replace(/[.!?]+$/, "").trim();
 
@@ -282,6 +290,7 @@ function extractDeleteTarget(withoutPolite: string): string | null {
   return null;
 }
 
+// catch "delete all" style requests so we dont wipe everything
 function isBulkDeleteTarget(target: string): boolean {
   const cleaned = target
     .replace(/\s+(?:please|pls)$/i, "")
@@ -309,6 +318,7 @@ type ExtractedFilters = {
   queryTokens: string[];
 };
 
+// strip punctuation and filler words for matching
 function normalizeWords(text: string): string[] {
   return text
     .toLowerCase()
@@ -318,6 +328,7 @@ function normalizeWords(text: string): string[] {
     .filter((w) => w.length > 0 && !FILLER_WORDS.has(w));
 }
 
+// split a delete query into day filter, time filter, and keywords
 function extractFiltersFromTarget(target: string, now: Date): ExtractedFilters {
   let rest = ` ${target} `;
   let dayFilter: DayFilter | null = null;
@@ -411,6 +422,7 @@ function extractFiltersFromTarget(target: string, now: Date): ExtractedFilters {
   return { dayFilter, timeFilter, queryText, queryTokens };
 }
 
+// check if a reminder timestamp matches day or time filters
 function matchesDayFilter(remindAt: number, filter: DayFilter): boolean {
   const d = new Date(remindAt);
   if (filter.kind === "date") {
@@ -438,6 +450,7 @@ type ScoredMatch = {
   score: number;
 };
 
+// rank reminders by how closely they match the query
 function scoreReminderMatches(
   reminders: ChatReminder[],
   filters: ExtractedFilters,
@@ -468,6 +481,7 @@ function scoreReminderMatches(
       continue;
     }
 
+    // compare query and body words in both directions for fuzzy scoring
     let matchedQueryTokens = 0;
     for (const qt of queryTokens) {
       if (
@@ -510,6 +524,7 @@ function scoreReminderMatches(
   return results;
 }
 
+// build numbered list asking which match to remove
 function formatDisambiguateReply(
   candidates: ChatReminder[],
   totalMatches: number,
@@ -525,6 +540,7 @@ function formatDisambiguateReply(
   return [header, ...lines, "Reply with a number, or “cancel”."].join("\n");
 }
 
+// find matching reminder to delete, or ask user to pick if ambiguous
 function handleDeleteIntent(
   target: string,
   reminders: ChatReminder[],
@@ -558,6 +574,7 @@ function handleDeleteIntent(
     return { kind: "delete", reminder: pendingMatches[0].reminder };
   }
 
+  // delete top match if clearly ahead, otherwise show numbered choices
   if (pendingMatches.length >= 2) {
     const topScore = pendingMatches[0].score;
     const secondScore = pendingMatches[1].score;
@@ -622,6 +639,7 @@ function handleDeleteIntent(
   };
 }
 
+// check for help commands or simple greetings
 function isHelpOrGreeting(trimmed: string, withoutPolite: string): boolean {
   const candidates = [trimmed, withoutPolite].map((s) =>
     s.toLowerCase().replace(/[.!?]+$/, "").trim(),
@@ -634,6 +652,7 @@ function isHelpOrGreeting(trimmed: string, withoutPolite: string): boolean {
   );
 }
 
+// detect "show my reminders" questions and optional day filter
 function parseListQuery(
   withoutPolite: string,
   now: Date,
@@ -693,6 +712,7 @@ function parseListQuery(
   return { matched: true, dayFilter };
 }
 
+// filter upcoming pending reminders and format up to 8
 function handleListQuery(
   dayFilter: DayFilter | null,
   reminders: ChatReminder[],
@@ -732,6 +752,7 @@ function handleListQuery(
   };
 }
 
+// normalize chat prefixes and hand off to the reminder parser
 function createFromReminderParser(text: string, now: Date): ChatAction {
   const normalizedInput = text
     .trim()
@@ -752,6 +773,7 @@ function createFromReminderParser(text: string, now: Date): ChatAction {
   };
 }
 
+// main entry point: route chat text through each intent in priority order
 export function parseChatInput(text: string, context: ChatContext): ChatAction {
   const now = context.now ?? new Date();
   const trimmed = text.trim();
